@@ -1,0 +1,32 @@
+[Unit]
+Description=Mech-Motion Unified Real-Time Servo & Drive Protocol Sidecar (EtherCAT / POWERLINK / Serial)
+After=network-online.target mech-studio.service
+Wants=network-online.target mech-studio.service
+ConditionFileNotEmpty=/etc/mech/motion.conf
+
+[Service]
+Type=simple
+User=root
+Group=root
+SupplementaryGroups=dialout mech
+WorkingDirectory=/usr/lib/mech/mech-motion
+EnvironmentFile=-/etc/mech/motion.conf
+ExecStartPre=+/usr/lib/mech/mech-motion/libexec/tune-motion-nic /etc/mech/motion.conf
+ExecStart=/usr/lib/mech/mech-motion/mech-motiond --config /etc/mech/motion.conf
+Restart=on-failure
+RestartSec=3
+LimitMEMLOCK=infinity
+LimitRTPRIO=95
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_NICE CAP_IPC_LOCK
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_NICE CAP_IPC_LOCK CAP_DAC_OVERRIDE
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+RuntimeDirectory=mech/hardware.d
+ReadWritePaths=/var/lib/mech/mech-motion /dev/shm /run/mech
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=mech-motiond
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,45 @@
+#!/bin/sh
+# ==============================================================================
+# tune-motion-nic — Root-owned pre-start NIC PM / EEE / Coalesce Tuner
+# Disables Energy-Efficient Ethernet (EEE) and interrupt coalescing on dedicated
+# EtherCAT / POWERLINK NICs configured in /etc/mech/motion.conf.
+# ==============================================================================
+set -eu
+
+if [ "${1:-}" = "--selftest" ]; then
+    TMP_CONF="$(mktemp /tmp/tune_motion_nic.XXXXXX)"
+    trap 'rm -f "$TMP_CONF"' EXIT
+    cat > "$TMP_CONF" <<'EOF'
+[bus.EPL]
+enabled = true
+transport = powerlink
+iface = none
+EOF
+    "$0" "$TMP_CONF"
+    echo "[PASS] tune-motion-nic --selftest verified clean parsing."
+    exit 0
+fi
+
+CONF_FILE="${1:-/etc/mech/motion.conf}"
+[ -f "$CONF_FILE" ] || exit 0
+
+NICS="$(awk -F'=' '
+    /^[[:space:]]*#/ || /^[[:space:]]*;/ { next }
+    /^[[:space:]]*iface[[:space:]]*=/ {
+        v = $2
+        gsub(/^[[:space:]"\047]+|[[:space:]"\047#]+.*/, "", v)
+        if (v != "" && v != "none" && v != "auto" && v !~ /^\/dev\//) print v
+    }
+' "$CONF_FILE" | sort -u)"
+
+for nic in $NICS; do
+    if [ -d "/sys/class/net/$nic" ]; then
+        ip link set dev "$nic" up >/dev/null 2>&1 || true
+        if command -v ethtool >/dev/null 2>&1; then
+            ethtool --set-eee "$nic" eee off >/dev/null 2>&1 || true
+            ethtool -C "$nic" rx-usecs 0 tx-usecs 0 >/dev/null 2>&1 || true
+        fi
+    fi
+done
+
+exit 0

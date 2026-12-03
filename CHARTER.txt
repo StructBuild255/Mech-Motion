@@ -1,0 +1,28 @@
+MECH-MOTION ENGINEERING CHARTER (v0.1.0)
+========================================
+
+1. ARCHITECTURAL ROLE
+   Mech-Motion (`mech-motiond`) is the standalone, real-time servo and drive
+   protocol sidecar for the Mech Stack:
+   - `Mech-Studio` remains hardware-agnostic and free of `CAP_NET_RAW`, owning
+     trajectory profiling, ROBDD formal safety gates, and supervisory state
+     machines over `/dev/shm/mech_gvl` (`Mech-ABI v0.5.4`).
+   - `Mech-Driver` (`mech-driverd`) retains exclusive ownership of CANbus
+     (`SocketCAN`) and local discrete/analog I/O.
+   - `Mech-Motion` (`mech-motiond`) owns dedicated servo wire protocols:
+     * `ethercat`  : Industrial Ethernet (`0x88A4`) cyclic CiA 402 master
+     * `powerlink` : Ethernet POWERLINK Managing Node (`0x88AB`, EPSG DS 301,
+                     Node 240 / `0xF0`, sequential hub-safe polling for
+                     daisy-chained Baldor/ABB MicroFlex e100 drives)
+     * `serial`    : Decoupled non-blocking POSIX `termios` RS-232 / RS-485
+                     drive worker (`baldor_hcp`, `modbus_rtu` big/little-endian,
+                     and `ascii_line`)
+
+2. PERMANENT INVARIANTS
+   - Pure Dlang (`ldc2`), zero Python, zero C wrappers.
+   - Portable Intel Atom Goldmont SSE4.2 ISA baseline (`-mcpu=goldmont
+     -mattr=-avx,-avx2,-fma,-bmi,-bmi2,-lzcnt`, `0` forbidden instructions).
+   - 100% `@nogc nothrow` cyclic real-time hot paths with `O(1)` pre-resolved
+     SHM slot indices, zero mutex locks, zero heap allocations, zero blocking
+     VFS/console syscalls, and deterministic watchdog fault latching (`0xFF37`,
+     `0xFF38`, `0xFF39`).
