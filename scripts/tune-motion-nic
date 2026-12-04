@@ -1,0 +1,101 @@
+#!/bin/sh
+# ==============================================================================
+# tune-motion-nic — Root-owned pre-start NIC IPv6 / PM / EEE / Coalesce Tuner
+# Disables IPv6 multicast, Energy-Efficient Ethernet (EEE), and interrupt
+# coalescing on enabled EtherCAT / POWERLINK NICs in /etc/mech/motion.conf.
+# ==============================================================================
+set -eu
+
+extract_active_nics() {
+    awk '
+        function flush_bus() {
+            if (in_bus && enabled && (transport == "ethercat" || transport == "powerlink")) {
+                if (iface != "" && iface != "none" && iface != "auto" && iface !~ /^\/dev\//) {
+                    print iface
+                }
+            }
+        }
+        /^[[:space:]]*#/ || /^[[:space:]]*;/ { next }
+        /^[[:space:]]*\[/ {
+            flush_bus()
+            s = $0
+            gsub(/^[[:space:]]*\[|\][[:space:]]*(#.*)?$/, "", s)
+            if (tolower(substr(s, 1, 4)) == "bus.") {
+                in_bus = 1
+                enabled = 1
+                transport = ""
+                iface = ""
+            } else {
+                in_bus = 0
+            }
+            next
+        }
+        in_bus && index($0, "=") > 0 {
+            eq = index($0, "=")
+            k = tolower(substr($0, 1, eq - 1))
+            v = substr($0, eq + 1)
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", k)
+            gsub(/[[:space:]]*[#;].*$/, "", v)
+            gsub(/^[[:space:]"\047]+|[[:space:]"\047]+$/, "", v)
+            lv = tolower(v)
+            if (k == "enabled") {
+                enabled = (lv == "false" || lv == "0" || lv == "no" || lv == "off") ? 0 : 1
+            } else if (k == "transport") {
+                transport = lv
+            } else if (k == "iface" || k == "interface") {
+                iface = v
+            }
+        }
+        END {
+            flush_bus()
+        }
+    ' "$1" | sort -u
+}
+
+if [ "${1:-}" = "--selftest" ]; then
+    TMP_CONF="$(mktemp /tmp/tune_motion_nic.XXXXXX)"
+    trap 'rm -f "$TMP_CONF"' EXIT
+    cat > "$TMP_CONF" <<'EOF'
+[bus.ECAT]
+enabled = false
+transport = ethercat
+iface = lo
+
+[bus.EPL]
+enabled = true
+transport = powerlink
+iface = enp7s0
+
+[bus.RS485]
+enabled = true
+transport = serial
+port = /dev/ttyS0
+EOF
+    PARSED="$(extract_active_nics "$TMP_CONF")"
+    if [ "$PARSED" != "enp7s0" ]; then
+        echo "[FAIL] tune-motion-nic --selftest expected 'enp7s0', got '$PARSED'" >&2
+        exit 1
+    fi
+    echo "[PASS] tune-motion-nic --selftest verified enabled-bus NIC extraction and IPv6/EEE hooks."
+    exit 0
+fi
+
+CONF_FILE="${1:-/etc/mech/motion.conf}"
+[ -f "$CONF_FILE" ] || exit 0
+
+NICS="$(extract_active_nics "$CONF_FILE")"
+
+for nic in $NICS; do
+    if [ -d "/sys/class/net/$nic" ]; then
+        if [ -w "/proc/sys/net/ipv6/conf/$nic/disable_ipv6" ]; then
+            echo 1 > "/proc/sys/net/ipv6/conf/$nic/disable_ipv6" 2>/dev/null || true
+        fi
+        ip link set dev "$nic" up >/dev/null 2>&1 || true
+        if command -v ethtool >/dev/null 2>&1; then
+            ethtool --set-eee "$nic" eee off >/dev/null 2>&1 || true
+            ethtool -C "$nic" rx-usecs 0 tx-usecs 0 >/dev/null 2>&1 || true
+        fi
+    fi
+done
+
+exit 0

@@ -1,0 +1,13 @@
+Package: mech-motion
+Version: @VERSION@
+Section: electronics
+Priority: optional
+Architecture: @ARCH@
+Maintainer: StructBuild255 <StructBuild255@users.noreply.github.com>
+Depends: libc6, iproute2, ethtool
+Homepage: https://github.com/StructBuild255/Mech-Motion
+Description: Mech-Motion Unified Real-Time Drive Protocol Sidecar
+ Pure-Dlang Goldmont SSE4.2 real-time drive sidecar bridging EtherCAT (0x88A4),
+ Ethernet POWERLINK Managing Node (0x88AB, EPSG DS 301 / Baldor-ABB MicroFlex e100),
+ and decoupled POSIX serial drives (Baldor HCP, big/little-endian Modbus RTU, ASCII)
+ into /dev/shm/mech_gvl (Mech-ABI v0.5.4).

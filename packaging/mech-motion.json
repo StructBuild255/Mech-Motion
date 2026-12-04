@@ -1,0 +1,26 @@
+{
+  "package": "mech-motion",
+  "version": "0.1.1",
+  "role": "sidecar",
+  "architecture": "amd64",
+  "description": "Mech-Motion Unified Pure-Dlang Real-Time Drive Protocol Sidecar (EtherCAT 0x88A4, Ethernet POWERLINK 0x88AB MN & Baldor HCP / Modbus RTU Serial)",
+  "systemd_unit": "mech-motion.service",
+  "exec_root": "/usr/lib/mech/mech-motion",
+  "cli_tools": [
+    "/usr/bin/mech-motiond"
+  ],
+  "config_file": "/etc/mech/motion.conf",
+  "state_dir": "/var/lib/mech/mech-motion",
+  "owned_tag_prefixes": [
+    "MOTION.ECAT.",
+    "MOTION.EPL.",
+    "MOTION.RS485.",
+    "MOTION.AXIS"
+  ],
+  "read_tag_prefixes": [
+    "MOTION.ECAT.AXIS",
+    "MOTION.EPL.AXIS",
+    "MOTION.RS485.AXIS",
+    "MOTION.AXIS"
+  ]
+}

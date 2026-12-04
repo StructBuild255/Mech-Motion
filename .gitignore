@@ -1,0 +1,26 @@
+# Compiled binaries & build intermediates
+mech-motiond
+mech-motiond.new
+bin/
+build/
+dist/
+*.deb
+*.o
+*.a
+*.so
+*.obj
+source/build_info.d
+
+# Runtime state, databases & secrets
+*.sqlite
+*.db
+*-wal
+*-shm
+*.bak
+.env
+*.env
+deploy/fleet.local.env
+.local_api_token
+.bob_api_token
+.agent_api_token
+.cache/
